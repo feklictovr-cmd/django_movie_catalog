@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from django.contrib.messages import constants as message_constants
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = "django-insecure-change-this-for-real-deployment"
 DEBUG = True
@@ -52,3 +54,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MOVIE_FILES_DIR = BASE_DIR / "movie_files"
 MOVIE_FILES_DIR.mkdir(exist_ok=True)
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+
+# Соответствие уровней сообщений классам Bootstrap (alert-danger и т. д.).
+MESSAGE_TAGS = {message_constants.ERROR: "danger"}
