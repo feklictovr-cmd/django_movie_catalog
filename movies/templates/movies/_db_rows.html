@@ -1,0 +1,21 @@
+{% for movie in db_movies %}
+    <tr>
+        <td class="fw-semibold">{{ movie.title }}</td>
+        <td>{{ movie.director }}</td>
+        <td>{{ movie.year }}</td>
+        <td><span class="badge text-bg-secondary">{{ movie.genre }}</span></td>
+        <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'movie_edit' movie.pk %}">Изменить</a>
+            <button type="button" class="btn btn-sm btn-outline-danger"
+                    data-bs-toggle="modal" data-bs-target="#deleteModal"
+                    data-delete-url="{% url 'movie_delete' movie.pk %}"
+                    data-title="{{ movie.title }}">Удалить</button>
+        </td>
+    </tr>
+{% empty %}
+    <tr>
+        <td colspan="5" class="text-center text-muted py-4">
+            {% if query %}По запросу «{{ query }}» ничего не найдено.{% else %}В базе данных пока нет фильмов. Добавьте первый через форму выше.{% endif %}
+        </td>
+    </tr>
+{% endfor %}

@@ -1,113 +1,176 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Каталог фильмов — JSON</title>
-    <style>
-        :root { color-scheme: light; --ink:#172033; --muted:#667085; --line:#dce2eb; --accent:#3157c8; }
-        * { box-sizing: border-box; }
-        body { margin:0; font-family:Arial, sans-serif; background:#f4f6fb; color:var(--ink); }
-        header { padding:30px 20px; background:#172554; color:white; }
-        header .wrap, main { max-width:1000px; margin:auto; }
-        h1 { margin:0 0 8px; font-size:28px; } header p { margin:0; color:#dbeafe; }
-        main { padding:24px 18px 50px; }
-        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
-        section, .notice { background:white; border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:20px; }
-        h2 { margin:0 0 16px; font-size:20px; } label { display:block; font-weight:600; margin:12px 0 6px; }
-        input, select { width:100%; padding:10px 11px; border:1px solid #c8d0df; border-radius:8px; font-size:15px; background:white; }
-        button, .link-button { display:inline-block; border:0; border-radius:8px; padding:11px 15px; background:var(--accent); color:white; font-weight:700; cursor:pointer; text-decoration:none; margin-top:14px; }
-        .secondary { background:#e8edff; color:#203c9b; }
-        .messages { padding:0; list-style:none; }
-        .messages li { padding:12px 14px; border-radius:8px; margin-bottom:8px; background:#e8f8ed; }
-        .messages li.error { background:#fff0f0; color:#a32020; }
-        .errors { color:#b42318; font-size:14px; }
-        .movie { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; }
-        .movie h3 { margin:0 0 8px; } .meta { color:var(--muted); margin:5px 0; }
-        .file-list { padding-left:20px; overflow-wrap:anywhere; } .empty { color:var(--muted); }
-        code { background:#f1f3f9; padding:2px 5px; border-radius:4px; }
-        @media(max-width:500px) { header { padding:24px 16px; } h1 { font-size:23px; } section { padding:16px; } }
-    </style>
-</head>
-<body>
-<header>
-    <div class="wrap">
-        <h1>🎬 Каталог фильмов</h1>
-        <p>Импорт, экспорт и просмотр данных в формате JSON</p>
+{% extends "movies/base.html" %}
+{% load static %}
+{% block title %}Каталог фильмов{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title mb-3">Добавить фильм</h2>
+                <form method="post" action="{% url 'index' %}?source={{ source }}">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-warning" role="alert">
+                            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% for field in form %}
+                        {% if field.name == "storage" %}
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">{{ field.label }}</label>
+                                <div>
+                                    {% for radio in field %}
+                                        <div class="form-check form-check-inline">
+                                            {{ radio.tag }}
+                                            <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% elif field.name == "export_format" %}
+                            <div class="mb-3" id="export-format-group">
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </form>
+            </div>
+        </div>
     </div>
-</header>
-<main>
-    {% if messages %}
-        <ul class="messages">
-        {% for message in messages %}
-            <li class="{{ message.tags }}">{{ message }}</li>
-        {% endfor %}
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5 card-title">Загрузить файл</h2>
+                <p class="text-muted small">Выберите файл JSON размером не более 2 МБ. Файл будет проверен до сохранения.</p>
+                <form method="post" action="{% url 'upload_movie_file' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ upload_form.file.id_for_label }}">Файл JSON</label>
+                        {{ upload_form.file }}
+                        {% for error in upload_form.file.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-primary">Проверить и загрузить</button>
+                </form>
+                <hr>
+                <h2 class="h6">Пример файла</h2>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'download_example' 'json' %}">Скачать JSON</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <ul class="nav nav-tabs card-header-tabs">
+            <li class="nav-item">
+                <a class="nav-link {% if source == 'file' %}active{% endif %}" href="{% url 'index' %}?source=file">Из файлов (JSON)</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if source == 'db' %}active{% endif %}" href="{% url 'index' %}?source=db">Из базы данных (SQLite)</a>
+            </li>
         </ul>
-    {% endif %}
-
-    <div class="grid">
-        <section>
-            <h2>Добавить фильм</h2>
-            <form method="post">
-                {% csrf_token %}
-                {% for field in form %}
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    {{ field }}
-                    {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
-                {% endfor %}
-                <button type="submit">Сохранить в файл</button>
-            </form>
-        </section>
-
-        <section>
-            <h2>Загрузить файл</h2>
-            <p class="empty">Выберите файл JSON размером не более 2 МБ. Файл будет проверен до сохранения.</p>
-            <form method="post" action="{% url 'upload_movie_file' %}" enctype="multipart/form-data">
-                {% csrf_token %}
-                <label for="{{ upload_form.file.id_for_label }}">Файл JSON</label>
-                {{ upload_form.file }}
-                {% if upload_form.file.errors %}<div class="errors">{{ upload_form.file.errors }}</div>{% endif %}
-                <button type="submit">Проверить и загрузить</button>
-            </form>
-            <hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">
-            <h2>Примеры файлов</h2>
-            <a class="link-button secondary" href="{% url 'download_example' 'json' %}">Скачать JSON</a>
-        </section>
     </div>
-
-    <section>
-        <h2>Фильмы из файлов</h2>
+    <div class="card-body">
+    {% if source == "db" %}
+        <form method="get" action="{% url 'index' %}" class="row g-2 mb-3" id="search-form">
+            <input type="hidden" name="source" value="db">
+            <div class="col-md-8">
+                <input type="search" name="q" id="search-input" value="{{ query }}" class="form-control"
+                       placeholder="Поиск по названию, режиссёру или жанру…" autocomplete="off"
+                       data-search-url="{% url 'movie_search' %}">
+            </div>
+            <div class="col-md-4 d-flex align-items-center text-muted small">
+                Найдено: <span id="search-count" class="ms-1 fw-semibold">{{ db_movies|length }}</span>
+                <span id="search-spinner" class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Название</th><th>Режиссёр</th><th>Год</th><th>Жанр</th><th class="text-end">Действия</th></tr>
+                </thead>
+                <tbody id="movies-body">{% include "movies/_db_rows.html" %}</tbody>
+            </table>
+        </div>
+    {% else %}
         {% if movies %}
-            <p class="empty">Найдено записей: {{ movies|length }}</p>
-            {% for movie in movies %}
-                <article class="movie">
-                    <h3>{{ movie.title }}</h3>
-                    <p class="meta">Режиссёр: {{ movie.director }}</p>
-                    <p class="meta">Год выпуска: {{ movie.year }}</p>
-                    <p class="meta">Жанр: {{ movie.genre }}</p>
-                </article>
-            {% endfor %}
+            <p class="text-muted">Найдено записей: {{ movies|length }}</p>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Название</th><th>Режиссёр</th><th>Год</th><th>Жанр</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for movie in movies %}
+                        <tr>
+                            <td class="fw-semibold">{{ movie.title }}</td>
+                            <td>{{ movie.director }}</td>
+                            <td>{{ movie.year }}</td>
+                            <td><span class="badge text-bg-secondary">{{ movie.genre }}</span></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         {% elif not files_exist %}
-            <p class="empty">На сервере пока нет JSON-файлов. Добавьте фильм через форму или загрузите файл.</p>
+            <p class="text-muted mb-0">На сервере пока нет JSON-файлов. Добавьте фильм через форму или загрузите файл.</p>
         {% else %}
-            <p class="empty">В папке есть файлы, но в них пока нет корректных записей о фильмах.</p>
+            <p class="text-muted mb-0">В папке есть файлы, но в них пока нет корректных записей о фильмах.</p>
         {% endif %}
-    </section>
 
-    <section>
-        <h2>Файлы на сервере</h2>
+        <hr>
+        <h3 class="h6">Файлы на сервере</h3>
         {% if file_names %}
-            <ul class="file-list">
-            {% for filename in file_names %}<li><code>{{ filename }}</code></li>{% endfor %}
+            <ul class="small text-break">
+                {% for filename in file_names %}<li><code>{{ filename }}</code></li>{% endfor %}
             </ul>
         {% else %}
-            <p class="empty">Файлы ещё не созданы.</p>
+            <p class="text-muted small">Файлы ещё не созданы.</p>
         {% endif %}
         {% if file_errors %}
-            <h3>Файлы с ошибками</h3>
-            <ul class="errors">{% for error in file_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+            <h3 class="h6 text-danger">Файлы с ошибками</h3>
+            <ul class="text-danger small">{% for error in file_errors %}<li>{{ error }}</li>{% endfor %}</ul>
         {% endif %}
-    </section>
-</main>
-</body>
-</html>
+    {% endif %}
+    </div>
+</div>
+
+{% if source == "db" %}
+<!-- Окно подтверждения удаления -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" id="delete-form" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="deleteModalLabel">Удалить запись?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                Фильм «<span id="delete-title"></span>» будет удалён из базы данных без возможности восстановления.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-danger">Удалить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'movies/movies.js' %}"></script>
+{% endblock %}
