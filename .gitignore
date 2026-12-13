@@ -3,6 +3,7 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+staticfiles/
 
 # Локальная база данных SQLite
 db.sqlite3
